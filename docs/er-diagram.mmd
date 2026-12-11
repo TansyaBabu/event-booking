@@ -1,0 +1,47 @@
+erDiagram
+    VENUES ||--o{ EVENTS : hosts
+    EVENTS ||--o{ BOOKINGS : has
+    ATTENDEES ||--o{ BOOKINGS : makes
+
+    VENUES {
+        bigint id PK
+        varchar name UK "NOT NULL"
+        varchar address "NOT NULL"
+        bigint max_capacity "CHECK > 0"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    EVENTS {
+        bigint id PK
+        varchar name "NOT NULL, indexed"
+        text description
+        date event_date "NOT NULL"
+        timestamptz start_time "NOT NULL"
+        timestamptz end_time "CHECK end > start"
+        bigint venue_id FK "NOT NULL"
+        bigint total_tickets "CHECK > 0"
+        bigint available_tickets "CHECK 0..total"
+        varchar status "scheduled/cancelled/completed"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    ATTENDEES {
+        bigint id PK
+        varchar name "NOT NULL"
+        varchar email UK "NOT NULL"
+        varchar phone_number "NOT NULL"
+        timestamptz registered_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    BOOKINGS {
+        bigint id PK
+        bigint attendee_id FK "NOT NULL"
+        bigint event_id FK "NOT NULL"
+        bigint number_of_tickets "CHECK > 0"
+        timestamptz booking_date
+        varchar status "confirmed/cancelled"
+        timestamptz cancelled_at "NULL"
+        timestamptz created_at
+        timestamptz updated_at
+    }

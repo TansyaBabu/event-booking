@@ -1,0 +1,132 @@
+PostgreSQL verification run - 2026-12-11T06:25:32Z
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+schema + seed: OK
+
+== Tables
+           List of relations
+ Schema |   Name    | Type  |  Owner   
+--------+-----------+-------+----------
+ public | attendees | table | postgres
+ public | bookings  | table | postgres
+ public | events    | table | postgres
+ public | venues    | table | postgres
+(4 rows)
+
+== Constraints
+   table   |            conname            | contype 
+-----------+-------------------------------+---------
+ venues    | venues_max_capacity_positive  | c
+ venues    | venues_name_key               | u
+ venues    | venues_pkey                   | p
+ events    | events_available_lte_total    | c
+ events    | events_available_non_negative | c
+ events    | events_end_after_start        | c
+ events    | events_pkey                   | p
+ events    | events_status_valid           | c
+ events    | events_total_tickets_positive | c
+ events    | events_venue_id_fkey          | f
+ attendees | attendees_email_key           | u
+ attendees | attendees_pkey                | p
+ bookings  | bookings_attendee_id_fkey     | f
+ bookings  | bookings_cancelled_at_set     | c
+ bookings  | bookings_event_id_fkey        | f
+ bookings  | bookings_pkey                 | p
+ bookings  | bookings_status_valid         | c
+ bookings  | bookings_tickets_positive     | c
+(18 rows)
+
+== Indexes
+ tablename |        indexname        
+-----------+-------------------------
+ attendees | attendees_email_key
+ attendees | attendees_pkey
+ bookings  | booking_attendee_id
+ bookings  | booking_event_id_status
+ bookings  | bookings_pkey
+ events    | event_event_date_status
+ events    | event_name
+ events    | event_venue_id
+ events    | events_pkey
+ venues    | venues_name_key
+ venues    | venues_pkey
+(11 rows)
+
+booking attendee=1 event=1 qty=5: committed
+booking attendee=2 event=1 qty=3: committed
+booking attendee=1 event=2 qty=6: committed
+booking attendee=3 event=2 qty=4: committed
+booking attendee=2 event=3 qty=8: committed
+booking attendee=4 event=3 qty=2: committed
+
+== Constraint violations (each must be rejected)
+SQL> UPDATE events SET available_tickets = -1 WHERE id = 2
+ERROR:  new row for relation "events" violates check constraint "events_available_non_negative"
+SQL> INSERT INTO attendees(name,email,phone_number) VALUES ('X','asha@mail.com','+911234567890')
+ERROR:  duplicate key value violates unique constraint "attendees_email_key"
+SQL> INSERT INTO bookings(attendee_id,event_id,number_of_tickets) VALUES (1,1,-2)
+ERROR:  new row for relation "bookings" violates check constraint "bookings_tickets_positive"
+SQL> INSERT INTO bookings(attendee_id,event_id,number_of_tickets) VALUES (999,1,1)
+ERROR:  insert or update on table "bookings" violates foreign key constraint "bookings_attendee_id_fkey"
+SQL> INSERT INTO events(name,event_date,start_time,end_time,total_tickets,available_tickets,venue_id) VALUES ('Bad',CURRENT_DATE,now(),now()-interval '1 hour',10,10,1)
+ERROR:  new row for relation "events" violates check constraint "events_end_after_start"
+SQL> UPDATE events SET available_tickets = total_tickets + 1 WHERE id = 1
+ERROR:  new row for relation "events" violates check constraint "events_available_lte_total"
+SQL> DELETE FROM venues WHERE id = 1
+ERROR:  update or delete on table "venues" violates foreign key constraint "events_venue_id_fkey" on table "events"
+
+== Concurrency: 40 parallel 1-ticket bookings on an event with 10 tickets
+ available_tickets | bookings_created 
+-------------------+------------------
+                 0 |               10
+(1 row)
+
+== Cancel booking 1 (restores 5 tickets to event 1)
+committed
+
+== Required queries (db/05_required_queries.sql)
+ id |         name         | event_date |      venue       | available_tickets 
+----+----------------------+------------+------------------+-------------------
+  6 | Race Test            | 2026-12-14 | Riverside Lounge |                 0
+  1 | GoLang Kochi Meetup  | 2026-12-21 | Tech Park Arena  |                97
+  2 | PostgreSQL Deep Dive | 2026-12-31 | Riverside Lounge |                 0
+  3 | Kerala Music Night   | 2027-01-10 | Grand Hall       |               390
+(4 rows)
+
+ id |        name         | event_date | available_tickets | total_tickets 
+----+---------------------+------------+-------------------+---------------
+  1 | GoLang Kochi Meetup | 2026-12-21 |                97 |           100
+  3 | Kerala Music Night  | 2027-01-10 |               390 |           400
+(2 rows)
+
+ id | attendee  |     email      | number_of_tickets |  status   |         booking_date          
+----+-----------+----------------+-------------------+-----------+-------------------------------
+  4 | Meera Das | meera@mail.com |                 4 | confirmed | 2026-12-11 06:25:33.184452+00
+  3 | Asha Nair | asha@mail.com  |                 6 | confirmed | 2026-12-11 06:25:33.153949+00
+(2 rows)
+
+ id |        event         | event_date | number_of_tickets |  status   
+----+----------------------+------------+-------------------+-----------
+  3 | PostgreSQL Deep Dive | 2026-12-31 |                 6 | confirmed
+  1 | GoLang Kochi Meetup  | 2026-12-21 |                 5 | cancelled
+(2 rows)
+
+ id |         name         | booked_tickets | confirmed_bookings | total_tickets | available_tickets 
+----+----------------------+----------------+--------------------+---------------+-------------------
+  4 | Startup Pitch Day    |              0 |                  0 |           150 |               150
+  6 | Race Test            |             10 |                 10 |            10 |                 0
+  1 | GoLang Kochi Meetup  |              3 |                  1 |           100 |                97
+  2 | PostgreSQL Deep Dive |             10 |                  2 |            10 |                 0
+  3 | Kerala Music Night   |             10 |                  2 |           400 |               390
+(5 rows)
+
+ id |         name         | event_date | total_tickets 
+----+----------------------+------------+---------------
+  2 | PostgreSQL Deep Dive | 2026-12-31 |            10
+  6 | Race Test            | 2026-12-14 |            10
+(2 rows)
+
+ id |   name    |     email     | total_tickets 
+----+-----------+---------------+---------------
+  4 | John Paul | john@mail.com |            12
+(1 row)
+
