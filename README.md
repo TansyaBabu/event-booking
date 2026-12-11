@@ -543,6 +543,16 @@ There are three layers of protection against overbooking:
 
 ## 8. Tests
 
+Testing is done at three levels:
+
+| Level | What | How to run |
+|---|---|---|
+| Unit tests | Service layer business logic, using an in-memory store (no database needed) | `go test ./internal/service/ -v` |
+| API tests | All endpoints, success and error cases: 68 Postman requests, each with status-code checks | Postman: import `postman/EventBooking.postman_collection.json` and run the collection with the Collection Runner |
+| Database checks | Constraints reject bad data; the booking transaction and the 7 required queries return correct results | Run the scripts in `db/` with psql or pgAdmin |
+
+### Unit tests
+
 ```bash
 go test ./internal/service/ -v
 ```
@@ -562,6 +572,11 @@ go test ./internal/service/ -v
 | `TestBookingResponseHasLocalTimes` | booking responses show event times as `HH:MM` |
 | `TestCancellingEventCancelsBookings` | cancelling an event cancels its bookings, restores tickets, blocks new bookings |
 | `TestEventSortValidation` | allowed sort fields work, unknown ones are rejected |
+
+### Not covered yet (next steps)
+
+- Handler tests that call the HTTP endpoints from Go with `httptest` (currently covered by the Postman collection).
+- Automated repository tests against a test PostgreSQL database (currently covered by Postman and the SQL scripts in `db/`).
 
 ---
 
