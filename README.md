@@ -573,10 +573,13 @@ go test ./internal/service/ -v
 | `TestCancellingEventCancelsBookings` | cancelling an event cancels its bookings, restores tickets, blocks new bookings |
 | `TestEventSortValidation` | allowed sort fields work, unknown ones are rejected |
 
-### Not covered yet (next steps)
+### How each layer is tested
 
-- Handler tests that call the HTTP endpoints from Go with `httptest` (currently covered by the Postman collection).
-- Automated repository tests against a test PostgreSQL database (currently covered by Postman and the SQL scripts in `db/`).
+| Layer | Tested by |
+|---|---|
+| Handler (HTTP endpoints, status codes, JSON errors) | Postman collection |
+| Service (business logic) | Go unit tests |
+| Repository and database (Ent, PostgreSQL, transactions) | Postman collection and the SQL scripts in `db/` |
 
 ---
 
